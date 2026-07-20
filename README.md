@@ -23,6 +23,16 @@ PDF
 This has been verified with `sample.pdf`, retrieval smoke tests, and an
 end-to-end query test.
 
+## Architecture Diagrams
+
+### Indexing Pipeline
+
+![RAG indexing pipeline](rag_indexing_pipeline.png)
+
+### Query Pipeline
+
+![RAG query pipeline](rag_query_pipeline.png)
+
 ## Completed So Far
 
 ### FastAPI App
