@@ -5,8 +5,8 @@ import asyncpg
 
 load_dotenv()
 
-from chunking import chunk_text, extract_text_from_pdf
-from embeddings import get_embedding
+from app.rag.chunking import chunk_text, extract_text_from_pdf
+from app.rag.embeddings import get_embedding
 
 async def ingest_pdf(file_path: str, document_name: str):
     # Extract text from the PDF
@@ -33,4 +33,4 @@ async def ingest_pdf(file_path: str, document_name: str):
     print("Done!")
 
 if __name__ == "__main__":
-    asyncio.run(ingest_pdf("sample.pdf", "sample.pdf"))
+    asyncio.run(ingest_pdf("data/sample.pdf", "sample.pdf"))

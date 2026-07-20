@@ -4,7 +4,7 @@ import asyncpg
 
 load_dotenv()
 
-from embeddings import get_embedding
+from app.rag.embeddings import get_embedding
 
 async def retrieve_similar_chunks(question: str, top_k: int=3) -> list[dict]:
     """Embeds the question and returns the top_k most similar chunks from the database."""

@@ -1,6 +1,6 @@
 # test_retrieval.py
 import asyncio
-from retrieval import retrieve_similar_chunks
+from app.rag.retrieval import retrieve_similar_chunks
 
 async def main():
     question = "How does RAG reduce hallucination?"
