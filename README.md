@@ -1,134 +1,187 @@
-# RAG Project
+# Contextly
 
-This repository contains a minimal Retrieval-Augmented Generation (RAG)
-application that can ingest a PDF, store embedded text chunks in Postgres with
-`pgvector`, retrieve relevant chunks for a question, and generate a grounded
-answer.
+Contextly is a minimal Retrieval-Augmented Generation (RAG) project. It can
+ingest a PDF, split the extracted text into chunks, embed those chunks with
+OpenAI, store them in Postgres using `pgvector`, retrieve relevant chunks for a
+question, and generate a grounded answer from the retrieved context.
+
+## Current Status
+
+The project now has a working end-to-end RAG flow:
+
+```text
+PDF
+ -> extract text
+ -> chunk text
+ -> create embeddings
+ -> store chunks in Postgres
+ -> embed a user question
+ -> retrieve similar chunks with pgvector
+ -> generate an answer from retrieved context
+```
+
+This has been verified with `sample.pdf`, retrieval smoke tests, and an
+end-to-end query test.
 
 ## Completed So Far
 
 ### FastAPI App
 
-- Created a minimal FastAPI application in `main.py`.
-- Added a health check endpoint:
+- `main.py` creates the FastAPI application.
+- `GET /health` returns a basic health check.
+- `POST /upload` accepts a PDF upload and runs ingestion.
+- `POST /query` accepts a question, retrieves relevant chunks, and returns an
+  answer.
 
-```http
-GET /health
+### PDF Extraction And Chunking
+
+- `chunking.py` extracts text from PDFs using `pypdf`.
+- `chunk_text()` splits extracted text into overlapping character-based chunks.
+- Default chunking settings:
+
+```text
+chunk_size=1000
+overlap=100
 ```
 
-Expected response:
+### Embeddings
 
-```json
-{
-  "status": "ok"
-}
-```
-
-### PDF Text Extraction
-
-- Added `extract_text_from_pdf()` in `chunking.py`.
-- Uses `pypdf.PdfReader` to read a PDF file.
-- Extracts text from all pages and returns it as a single string.
-
-### Text Chunking
-
-- Added `chunk_text()` in `chunking.py`.
-- Splits text into overlapping character-based chunks.
-- Default settings:
-  - `chunk_size=1000`
-  - `overlap=100`
-
-### OpenAI Embeddings
-
-- Added `get_embedding()` in `embeddings.py`.
-- Uses the OpenAI Python SDK.
+- `embeddings.py` contains `get_embedding()`.
+- It uses the OpenAI Python SDK.
 - Current embedding model:
 
 ```text
 text-embedding-3-small
 ```
 
-### PDF Ingestion
+### Ingestion
 
-- Added `ingest_pdf()` in `ingest.py`.
-- Extracts PDF text.
-- Splits the text into chunks.
-- Generates an embedding for each chunk.
-- Inserts `document_name`, `chunk_text`, and `embedding` into the
-  `document_chunks` table.
+- `ingest.py` contains `ingest_pdf()`.
+- It extracts PDF text, chunks it, creates an embedding for each chunk, and
+  inserts each row into `document_chunks`.
+- Stored fields:
 
-### Database Connection Check
-
-- Added `test_connection.py`.
-- Loads environment variables from `.env`.
-- Connects to Postgres using `DATABASE_URL`.
-- Prints the Postgres version.
-- Checks whether the `pgvector` extension is enabled.
+```text
+document_name
+chunk_text
+embedding
+```
 
 ### Retrieval
 
-- Added `retrieve_similar_chunks()` in `retrieval.py`.
-- Embeds the user question.
-- Searches stored document chunks by vector similarity.
-- Returns the most similar chunks ordered by distance.
+- `retrieval.py` contains `retrieve_similar_chunks()`.
+- It embeds the user question.
+- It searches `document_chunks` by vector distance using `pgvector`.
+- Results are ordered by nearest distance.
 
 ### Answer Generation
 
-- Added `generate_answer()` in `generate.py`.
-- Builds a prompt from retrieved chunks and the user question.
-- Uses `gpt-4o-mini` to answer using only the retrieved context.
+- `generate.py` contains `generate_answer()`.
+- It builds a prompt from retrieved chunks and the user question.
+- It uses `gpt-4o-mini` to answer only from the provided context.
 
-### API Endpoints
+### Smoke Tests
 
-- Added `POST /upload` in `main.py` to ingest an uploaded PDF.
-- Added `POST /query` in `main.py` to retrieve relevant chunks and generate an
-  answer.
+- `test_connection.py` checks Postgres connectivity and whether `pgvector` is
+  enabled.
+- `test_retrieval.py` retrieves similar chunks for a sample question.
+- `test_query.py` runs retrieval and answer generation together.
 
-### Environment Variables
+## Project Files
 
-The project currently expects these variables in `.env`:
+```text
+main.py              FastAPI app and API endpoints
+chunking.py          PDF extraction and chunking helpers
+embeddings.py        OpenAI embedding helper
+ingest.py            PDF ingestion pipeline
+retrieval.py         Vector similarity retrieval helper
+generate.py          Context-grounded answer generation
+test_connection.py   Postgres and pgvector connection smoke test
+test_retrieval.py    Retrieval smoke test
+test_query.py        End-to-end query smoke test
+sample.pdf           Small PDF fixture used for local testing
+.env                 Local environment variables, not committed
+venv/                Local virtual environment, not committed
+```
+
+## Environment Variables
+
+Create a local `.env` file with:
 
 ```text
 OPENAI_API_KEY=...
 DATABASE_URL=...
 ```
 
-## Current Project Files
+`embeddings.py` assumes `OPENAI_API_KEY` is already available in `os.environ`.
+Entrypoint scripts such as `ingest.py`, `retrieval.py`, and `generate.py` load
+`.env` before using the OpenAI helper.
 
-```text
-main.py              FastAPI application with health endpoint
-chunking.py          PDF text extraction and text chunking helpers
-embeddings.py        OpenAI embedding helper
-ingest.py            PDF ingestion pipeline
-retrieval.py         Vector similarity retrieval helper
-generate.py          Answer generation helper
-test_connection.py   Postgres and pgvector connection check
-test_retrieval.py    Retrieval smoke test
-test_query.py        End-to-end query smoke test
-.env                 Local environment variables
-venv/                Local Python virtual environment
+## Running The Current Flow
+
+Check the database connection:
+
+```bash
+python test_connection.py
 ```
 
-## Verified Locally
+Ingest the sample PDF:
 
-The following checks have been run:
+```bash
+python ingest.py
+```
+
+Expected result:
+
+```text
+Extracted 2 chunks from sample.pdf
+Inserted chunk 1/2
+Inserted chunk 2/2
+Done!
+```
+
+Test retrieval:
+
+```bash
+python test_retrieval.py
+```
+
+Test retrieval plus answer generation:
+
+```bash
+python test_query.py
+```
+
+Expected answer shape:
+
+```text
+Retrieved 2 chunks
+
+Question: How does RAG reduce hallucination?
+
+Answer: RAG reduces hallucination by grounding answers in real source material.
+```
+
+Run the API locally:
+
+```bash
+uvicorn main:app --reload
+```
+
+## Verification
+
+Syntax and import checks:
 
 ```bash
 venv/bin/python -m py_compile main.py chunking.py embeddings.py ingest.py retrieval.py generate.py test_connection.py test_retrieval.py test_query.py
-```
-
-The FastAPI health endpoint was also checked with FastAPI's test client and
-returned:
-
-```text
-200 {'status': 'ok'}
+venv/bin/python -c "import main; import ingest; import retrieval; import generate; import test_retrieval; import test_query; print('imports ok')"
 ```
 
 ## Notes
 
-- The repository now includes a minimal ingestion, retrieval, and answer
-  generation flow.
-- `embeddings.py` assumes `OPENAI_API_KEY` is already available in
-  `os.environ`. Entrypoint scripts should load `.env` before using the embedding
-  helper.
-- No `requirements.txt`, `pyproject.toml`, or tests have been added yet.
+- The current chunking strategy is character-based, so chunks can start or end
+  in the middle of words or sentences.
+- `sample.pdf` is included as a small local test fixture.
+- `.env`, `venv/`, Python caches, and temporary upload files are ignored by Git.
+- No `requirements.txt`, `pyproject.toml`, or formal test suite has been added
+  yet.
