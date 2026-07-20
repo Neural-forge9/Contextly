@@ -1,7 +1,9 @@
 # RAG Project
 
-This repository contains the initial building blocks for a Retrieval-Augmented
-Generation (RAG) application.
+This repository contains a minimal Retrieval-Augmented Generation (RAG)
+application that can ingest a PDF, store embedded text chunks in Postgres with
+`pgvector`, retrieve relevant chunks for a question, and generate a grounded
+answer.
 
 ## Completed So Far
 
@@ -46,6 +48,15 @@ Expected response:
 text-embedding-3-small
 ```
 
+### PDF Ingestion
+
+- Added `ingest_pdf()` in `ingest.py`.
+- Extracts PDF text.
+- Splits the text into chunks.
+- Generates an embedding for each chunk.
+- Inserts `document_name`, `chunk_text`, and `embedding` into the
+  `document_chunks` table.
+
 ### Database Connection Check
 
 - Added `test_connection.py`.
@@ -53,6 +64,25 @@ text-embedding-3-small
 - Connects to Postgres using `DATABASE_URL`.
 - Prints the Postgres version.
 - Checks whether the `pgvector` extension is enabled.
+
+### Retrieval
+
+- Added `retrieve_similar_chunks()` in `retrieval.py`.
+- Embeds the user question.
+- Searches stored document chunks by vector similarity.
+- Returns the most similar chunks ordered by distance.
+
+### Answer Generation
+
+- Added `generate_answer()` in `generate.py`.
+- Builds a prompt from retrieved chunks and the user question.
+- Uses `gpt-4o-mini` to answer using only the retrieved context.
+
+### API Endpoints
+
+- Added `POST /upload` in `main.py` to ingest an uploaded PDF.
+- Added `POST /query` in `main.py` to retrieve relevant chunks and generate an
+  answer.
 
 ### Environment Variables
 
@@ -69,7 +99,12 @@ DATABASE_URL=...
 main.py              FastAPI application with health endpoint
 chunking.py          PDF text extraction and text chunking helpers
 embeddings.py        OpenAI embedding helper
+ingest.py            PDF ingestion pipeline
+retrieval.py         Vector similarity retrieval helper
+generate.py          Answer generation helper
 test_connection.py   Postgres and pgvector connection check
+test_retrieval.py    Retrieval smoke test
+test_query.py        End-to-end query smoke test
 .env                 Local environment variables
 venv/                Local Python virtual environment
 ```
@@ -79,7 +114,7 @@ venv/                Local Python virtual environment
 The following checks have been run:
 
 ```bash
-venv/bin/python -m py_compile main.py chunking.py embeddings.py test_connection.py
+venv/bin/python -m py_compile main.py chunking.py embeddings.py ingest.py retrieval.py generate.py test_connection.py test_retrieval.py test_query.py
 ```
 
 The FastAPI health endpoint was also checked with FastAPI's test client and
@@ -91,9 +126,8 @@ returned:
 
 ## Notes
 
-- The repository does not yet include a full ingestion pipeline.
-- PDF extraction, chunking, embedding generation, and database connectivity are
-  currently separate pieces.
+- The repository now includes a minimal ingestion, retrieval, and answer
+  generation flow.
 - `embeddings.py` assumes `OPENAI_API_KEY` is already available in
   `os.environ`. Entrypoint scripts should load `.env` before using the embedding
   helper.
