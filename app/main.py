@@ -45,5 +45,5 @@ async def query_documents(request: QueryRequest):
     return {
         "question": request.question,
         "answer": answer,
-        "sources": [chunk["document_name"] for chunk in chunks]
+        "sources": list(set(chunk["document_name"] for chunk in chunks))
     }
