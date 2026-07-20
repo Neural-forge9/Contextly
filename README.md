@@ -23,6 +23,33 @@ PDF
 This has been verified with `sample.pdf`, retrieval smoke tests, and an
 end-to-end query test.
 
+## Architecture Preview
+
+```text
+Contextly/
+├── app/
+│   ├── __init__.py
+│   ├── main.py
+│   └── rag/
+│       ├── __init__.py
+│       ├── chunking.py
+│       ├── embeddings.py
+│       ├── generate.py
+│       ├── ingest.py
+│       └── retrieval.py
+├── tests/
+│   ├── __init__.py
+│   ├── test_connection.py
+│   ├── test_query.py
+│   └── test_retrieval.py
+├── data/
+│   └── sample.pdf
+├── .env
+├── .gitignore
+├── README.md
+└── requirements.txt
+```
+
 ## Architecture Diagrams
 
 ### Indexing Pipeline
@@ -100,17 +127,22 @@ embedding
 ## Project Files
 
 ```text
-main.py              FastAPI app and API endpoints
-chunking.py          PDF extraction and chunking helpers
-embeddings.py        OpenAI embedding helper
-ingest.py            PDF ingestion pipeline
-retrieval.py         Vector similarity retrieval helper
-generate.py          Context-grounded answer generation
-test_connection.py   Postgres and pgvector connection smoke test
-test_retrieval.py    Retrieval smoke test
-test_query.py        End-to-end query smoke test
-sample.pdf           Small PDF fixture used for local testing
+app/
+  main.py            FastAPI app and API endpoints
+  rag/
+    chunking.py      PDF extraction and chunking helpers
+    embeddings.py    OpenAI embedding helper
+    ingest.py        PDF ingestion pipeline
+    retrieval.py     Vector similarity retrieval helper
+    generate.py      Context-grounded answer generation
+tests/
+  test_connection.py Postgres and pgvector connection smoke test
+  test_retrieval.py  Retrieval smoke test
+  test_query.py      End-to-end query smoke test
+data/
+  sample.pdf         Small PDF fixture used for local testing
 .env                 Local environment variables, not committed
+requirements.txt     Python dependencies
 venv/                Local virtual environment, not committed
 ```
 
@@ -123,22 +155,23 @@ OPENAI_API_KEY=...
 DATABASE_URL=...
 ```
 
-`embeddings.py` assumes `OPENAI_API_KEY` is already available in `os.environ`.
-Entrypoint scripts such as `ingest.py`, `retrieval.py`, and `generate.py` load
-`.env` before using the OpenAI helper.
+`app/rag/embeddings.py` assumes `OPENAI_API_KEY` is already available in
+`os.environ`. Entrypoint modules such as `app/rag/ingest.py`,
+`app/rag/retrieval.py`, and `app/rag/generate.py` load `.env` before using the
+OpenAI helper.
 
 ## Running The Current Flow
 
 Check the database connection:
 
 ```bash
-python test_connection.py
+python -m tests.test_connection
 ```
 
 Ingest the sample PDF:
 
 ```bash
-python ingest.py
+python -m app.rag.ingest
 ```
 
 Expected result:
@@ -153,13 +186,13 @@ Done!
 Test retrieval:
 
 ```bash
-python test_retrieval.py
+python -m tests.test_retrieval
 ```
 
 Test retrieval plus answer generation:
 
 ```bash
-python test_query.py
+python -m tests.test_query
 ```
 
 Expected answer shape:
@@ -175,7 +208,7 @@ Answer: RAG reduces hallucination by grounding answers in real source material.
 Run the API locally:
 
 ```bash
-uvicorn main:app --reload
+uvicorn app.main:app --reload
 ```
 
 ## Verification
@@ -183,15 +216,15 @@ uvicorn main:app --reload
 Syntax and import checks:
 
 ```bash
-venv/bin/python -m py_compile main.py chunking.py embeddings.py ingest.py retrieval.py generate.py test_connection.py test_retrieval.py test_query.py
-venv/bin/python -c "import main; import ingest; import retrieval; import generate; import test_retrieval; import test_query; print('imports ok')"
+venv/bin/python -m py_compile app/main.py app/rag/chunking.py app/rag/embeddings.py app/rag/ingest.py app/rag/retrieval.py app/rag/generate.py tests/test_connection.py tests/test_retrieval.py tests/test_query.py
+venv/bin/python -c "import app.main; import app.rag.ingest; import app.rag.retrieval; import app.rag.generate; import tests.test_retrieval; import tests.test_query; print('imports ok')"
 ```
 
 ## Notes
 
 - The current chunking strategy is character-based, so chunks can start or end
   in the middle of words or sentences.
-- `sample.pdf` is included as a small local test fixture.
+- `data/sample.pdf` is included as a small local test fixture.
 - `.env`, `venv/`, Python caches, and temporary upload files are ignored by Git.
-- No `requirements.txt`, `pyproject.toml`, or formal test suite has been added
-  yet.
+- `requirements.txt` has been added for the current direct Python dependencies.
+- No `pyproject.toml` or formal test suite has been added yet.

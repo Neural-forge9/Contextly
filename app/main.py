@@ -1,14 +1,15 @@
-import os
+from pathlib import Path
 import shutil
 
 from fastapi import FastAPI, UploadFile, File
 from pydantic import BaseModel
 
-from ingest import ingest_pdf
-from retrieval import retrieve_similar_chunks
-from generate import generate_answer
+from app.rag.generate import generate_answer
+from app.rag.ingest import ingest_pdf
+from app.rag.retrieval import retrieve_similar_chunks
 
 app = FastAPI()
+DATA_DIR = Path("data")
 
 @app.get("/health")
 def health():
@@ -17,14 +18,19 @@ def health():
 
 @app.post("/upload")
 async def upload_document(file: UploadFile = File(...)):
-    temp_path = f"temp_{file.filename}"
-    with open(temp_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    DATA_DIR.mkdir(exist_ok=True)
+    filename = Path(file.filename or "upload.pdf").name
+    temp_path = DATA_DIR / f"temp_{filename}"
 
-    await ingest_pdf(temp_path, file.filename)
+    try:
+        with temp_path.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
 
-    os.remove(temp_path)
-    return {"message": f"'{file.filename}' ingested successfully"}
+        await ingest_pdf(str(temp_path), filename)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+    return {"message": f"'{filename}' ingested successfully"}
 
 
 class QueryRequest(BaseModel):
